@@ -26,7 +26,7 @@ Upstream lineage, as documented there:
 | `primary-runner` / `fallback-runner` inputs | Familiar comma-separated label lists |
 | `github-token` + optional `organization` | Org-scoped API checks |
 | `fallback-on-error` | Prefer fallback over hard-failing CI when the check breaks |
-| Serial `concurrency` group on determine-runner | Avoid racing parallel workflows when choice must be consistent |
+| Serial `concurrency` group on determine-runner | Calls in one run go one at a time. We scope it to the run; see [Concurrency](#concurrency) |
 
 ### Recommended: reusable workflow (detect on GitHub-hosted)
 
@@ -59,8 +59,9 @@ jobs:
   determine-runner:
     runs-on: ubuntu-latest
     concurrency:
-      group: runner-determination
+      group: runner-determination-${{ github.run_id }}
       cancel-in-progress: false
+      queue: max
     outputs:
       runner: ${{ steps.set-runner.outputs.use-runner }}
     steps:
@@ -78,6 +79,15 @@ jobs:
 ```
 
 Consumer repos must be **private** and listed on [usejog.com/account](https://usejog.com/account). Use `jog-4vcpu` (etc.) if you need a larger size. Opt out of chain with `final-runner: ""` (two-way GitHub→Blacksmith).
+
+### Concurrency
+
+The determine job's concurrency group is `runner-determination-${{ github.run_id }}` with `queue: max`:
+
+- **Different runs never wait for or cancel each other.** Several pull requests can be updated at the same moment.
+- **Calls in the same run go one at a time**, for example `determine-runner` and `determine-runner-pw`. Callers don't need to chain them with `needs`.
+
+Up to v1.2.0 the group was shared by every run of a workflow in a repository. GitHub keeps only [one waiting job per group](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency) by default, so a third run cancelled the second with `Canceling since a higher priority waiting request for runner-determination-… exists`. Sharing the group did not save API calls: each call still reads the meters once, and nothing is reserved between runs.
 
 ### What we changed
 

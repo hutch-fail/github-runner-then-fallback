@@ -21,3 +21,5 @@ jobs:
         run: bash tests/assert_action_yml.sh
       - name: release.yml is self-contained (public repo)
         run: bash tests/assert_release_yml.sh
+      - name: determine-runner.yml does not cancel other runs
+        run: bash tests/assert_determine_runner_yml.sh
