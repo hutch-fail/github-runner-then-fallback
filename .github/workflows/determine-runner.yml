@@ -82,9 +82,14 @@ jobs:
   determine:
     runs-on: ${{ inputs.detect-runner != '' && inputs.detect-runner || 'ubuntu-latest' }}
     continue-on-error: ${{ inputs.continue-on-error }}
+    # One queue per run: calls in the same run go one at a time, and other runs
+    # never share it. GitHub keeps one waiting job per group by default and
+    # cancels the rest; queue: max keeps up to 100. Do not use github.job here:
+    # it is empty when GitHub works out the group.
     concurrency:
-      group: runner-determination-${{ github.workflow }}-${{ github.job }}
+      group: runner-determination-${{ github.run_id }}
       cancel-in-progress: false
+      queue: max
     outputs:
       runner: ${{ steps.set-runner.outputs.use-runner }}
     steps:
